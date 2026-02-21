@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>GitHub Repo Manager</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            margin: 0;
+            padding: 40px;
+            display: flex;
+            justify-content: center;
+        }
+
+        .container {
+            background: white;
+            width: 500px;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+        }
+
+        h1 {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        input {
+            width: 100%;
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 8px;
+            border: 1px solid #ccc;
+        }
+
+        button {
+            width: 100%;
+            padding: 10px;
+            border: none;
+            border-radius: 8px;
+            background: #667eea;
+            color: white;
+            cursor: pointer;
+            transition: 0.3s;
+            margin-top: 5px;
+        }
+
+        button:hover {
+            background: #5a67d8;
+            transform: scale(1.03);
+        }
+
+        #output {
+            margin-top: 20px;
+            background: #f7f7f7;
+            padding: 15px;
+            border-radius: 8px;
+            max-height: 300px;
+            overflow: auto;
+            white-space: pre-wrap;
+        }
+
+        img {
+            max-width: 100%;
+            border-radius: 10px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+
+<h1>GitHub Repo Manager</h1>
+
+<h2>Upload File</h2>
+<input type="file" id="fileInput">
+<button onclick="uploadFile()">Upload</button>
+<button onclick="showLastImage()">Show Last Uploaded Image</button>
+<button onclick="showLastText()">Show Last Uploaded Text</button>
+
+<div id="output">File preview will appear here...</div>
+
+</div>
+
+<script>
+
+const token = ""; // ⚠️ NEVER expose real token publicly
+const owner = "kingweezxc";
+const repo = "cc106";
+
+let lastImageFile = "";
+let lastTextFile = "";
+
+// ===============================
+// Upload File
+// ===============================
+async function uploadFile() {
+
+    const fileInput = document.getElementById("fileInput");
+
+    if (!fileInput.files.length) {
+        alert("Please select a file.");
+        return;
+    }
+
+    const file = fileInput.files[0];
+    const reader = new FileReader();
+
+    reader.onload = async function(event) {
+
+        const base64Content = event.target.result.split(',')[1];
+        const apiUrl = `https://api.github.com/repos/${owner}/${repo}/contents/${file.name}`;
+
+        const data = {
+            message: `Uploading ${file.name}`,
+            content: base64Content
+        };
+
+        try {
+            const response = await fetch(apiUrl, {
+                method: "PUT",
+                headers: {
+                    "Authorization": `Bearer ${token}`,
+                    "Accept": "application/vnd.github.v3+json",
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify(data)
+            });
+
+            const result = await response.json();
+
+            if (response.ok) {
+
+                if (file.name.match(/\.(jpg|jpeg|png|gif)$/i)) {
+                    lastImageFile = file.name;
+                } else if (file.name.match(/\.(txt)$/i)) {
+                    lastTextFile = file.name;
+                }
+
+                alert("Upload successful!");
+
+            } else {
+                alert("Error: " + result.message);
+            }
+
+        } catch (error) {
+            alert("Upload failed.");
+        }
+    };
+
+    reader.readAsDataURL(file);
+}
+
+
+// ===============================
+// Show Last Image
+// ===============================
+async function showLastImage() {
+
+    if (!lastImageFile) {
+        alert("No image uploaded yet.");
+        return;
+    }
+
+    fetchAndDisplay(lastImageFile, "image");
+}
+
+
+// ===============================
+// Show Last Text
+// ===============================
+async function showLastText() {
+
+    if (!lastTextFile) {
+        alert("No text file uploaded yet.");
+        return;
+    }
+
+    fetchAndDisplay(lastTextFile, "text");
+}
+
+
+// ===============================
+// Fetch & Display
+// ===============================
+async function fetchAndDisplay(filename, type) {
+
+    const apiUrl = `https://api.github.com/repos/${owner}/${repo}/contents/${filename}`;
+
+    try {
+        const response = await fetch(apiUrl, {
+            headers: {
+                "Authorization": `Bearer ${token}`,
+                "Accept": "application/vnd.github.v3+json"
+            }
+        });
+
+        const data = await response.json();
+
+        if (!data.content) {
+            document.getElementById("output").innerHTML = "File not found.";
+            return;
+        }
+
+        const cleanedBase64 = data.content.replace(/\n/g, '');
+        const output = document.getElementById("output");
+        output.innerHTML = "";
+
+        if (type === "image") {
+
+            const imageUrl = `data:image/*;base64,${cleanedBase64}`;
+            const img = new Image();
+            img.src = imageUrl;
+            output.appendChild(img);
+
+        } else {
+
+            const decoded = atob(cleanedBase64);
+            output.textContent = decoded;
+
+        }
+
+    } catch (error) {
+        document.getElementById("output").innerHTML = "Error fetching file.";
+    }
+}
+
+</script>
+
+</body>
+</html>
